@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GitHub Pages 部署自检 · zhq-pages</title>
+<meta name="description" content="一个静态自检页：程序化生成的背景图 + ECharts 折线图，托管在 GitHub Pages。">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23061419'/%3E%3Cpath d='M4 22c4-6 7 2 11-4s6 3 9-2 4 0 4 0' fill='none' stroke='%236BEBD6' stroke-width='2'/%3E%3Cpath d='M4 12c5 3 8-3 12 1s7-2 12 1' fill='none' stroke='%236BEBD6' stroke-width='1.2' opacity='.55'/%3E%3C/svg%3E">
+<style>
+  :root{
+    --ink:#040f13;
+    --paper:#e9f4f1;
+    --muted:#8fb0b1;
+    --line:rgba(160,225,215,.18);
+    --cyan:#6bebd6;
+    --sand:#e3b15f;
+    --panel:rgba(5,19,23,.74);
+    --pad:22px;
+  }
+
+  *{box-sizing:border-box;}
+
+  html,body{margin:0;padding:0;}
+
+  body{
+    min-height:100vh;
+    background:var(--ink);
+    color:var(--paper);
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Source Han Sans SC","Noto Sans CJK SC","Microsoft YaHei",sans-serif;
+    font-size:15px;
+    line-height:1.6;
+    -webkit-font-smoothing:antialiased;
+    overflow-x:hidden;
+  }
+
+  /* ===== 背景层：程序生成的等高线底图 + 可读性遮罩 ===== */
+  .scene{
+    position:fixed;
+    inset:0;
+    z-index:0;
+    pointer-events:none;
+    background:
+      linear-gradient(100deg,rgba(3,12,15,.92) 0%,rgba(3,12,15,.72) 42%,rgba(3,12,15,.30) 76%,rgba(3,12,15,.55) 100%),
+      url("assets/bg-contour.webp") center center / cover no-repeat,
+      #061419;
+  }
+  .scene::after{
+    content:"";
+    position:absolute;
+    inset:0;
+    background:linear-gradient(to bottom,rgba(3,12,15,.55) 0%,transparent 22%,transparent 62%,rgba(3,12,15,.85) 100%);
+  }
+
+  .shell{
+    position:relative;
+    z-index:1;
+    width:100%;
+    max-width:1180px;
+    margin:0 auto;
+    padding:0 var(--pad) 56px;
+  }
+
+  /* ===== 顶部状态行 ===== */
+  .topline{
+    display:flex;
+    flex-wrap:wrap;
+    gap:10px 18px;
+    align-items:baseline;
+    justify-content:space-between;
+    padding:26px 0 0;
+    font-size:12.5px;
+    letter-spacing:.04em;
+    color:var(--muted);
+    border-bottom:1px solid var(--line);
+    padding-bottom:16px;
+  }
+  .repo{
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    color:var(--paper);
+    letter-spacing:0;
+  }
+  .repo .slash{color:var(--cyan);}
+  .status{display:inline-flex;align-items:center;gap:8px;}
+  .dot{
+    width:6px;height:6px;background:var(--cyan);
+    box-shadow:0 0 0 3px rgba(107,235,214,.14);
+  }
+
+  /* ===== Hero ===== */
+  .hero{padding:56px 0 44px;}
+  .kicker{
+    font-size:12.5px;
+    letter-spacing:.16em;
+    color:var(--cyan);
+    margin:0 0 20px;
+  }
+  h1{
+    margin:0;
+    font-size:clamp(30px,7.4vw,64px);
+    line-height:1.06;
+    letter-spacing:-.02em;
+    font-weight:600;
+    max-width:15em;
+  }
+  h1 em{
+    font-style:normal;
+    color:var(--cyan);
+  }
+  .lede{
+    margin:22px 0 0;
+    max-width:34em;
+    color:#c6dbd8;
+    font-size:15px;
+    line-height:1.75;
+  }
+
+  /* ===== 事实条 ===== */
+  .facts{
+    display:grid;
+    grid-template-columns:1fr;
+    gap:1px;
+    background:var(--line);
+    border:1px solid var(--line);
+    margin:0 0 40px;
+  }
+  .fact{
+    background:rgba(4,16,20,.6);
+    padding:14px 16px;
+    display:flex;
+    align-items:baseline;
+    justify-content:space-between;
+    gap:12px;
+  }
+  .fact dt{
+    font-size:11.5px;
+    letter-spacing:.1em;
+    color:var(--muted);
+    margin:0;
+  }
+  .fact dd{
+    margin:0;
+    font-size:19px;
+    font-weight:600;
+    font-variant-numeric:tabular-nums;
+    letter-spacing:-.01em;
+  }
+  .fact dd small{
+    font-size:11.5px;
+    font-weight:400;
+    color:var(--muted);
+    letter-spacing:0;
+    margin-left:4px;
+  }
+
+  /* ===== 图表面板 ===== */
+  .panel{
+    border:1px solid var(--line);
+    background:var(--panel);
+    padding:20px 16px 8px;
+  }
+  .panel-head{
+    display:flex;
+    flex-wrap:wrap;
+    gap:14px;
+    align-items:flex-start;
+    justify-content:space-between;
+    margin-bottom:8px;
+  }
+  .panel-head h2{
+    margin:0;
+    font-size:17px;
+    font-weight:600;
+    letter-spacing:-.01em;
+  }
+  .panel-head p{
+    margin:4px 0 0;
+    font-size:12.5px;
+    color:var(--muted);
+  }
+
+  .range{display:inline-flex;border:1px solid var(--line);}
+  .range button{
+    appearance:none;
+    border:0;
+    background:transparent;
+    color:var(--muted);
+    font:inherit;
+    font-size:13px;
+    padding:9px 14px;
+    min-height:38px;
+    cursor:pointer;
+    transition:color .18s ease,background-color .18s ease;
+  }
+  .range button + button{border-left:1px solid var(--line);}
+  .range button:hover{color:var(--paper);}
+  .range button.is-on{
+    color:#04120f;
+    background:var(--cyan);
+    font-weight:600;
+  }
+  .range button:focus-visible{
+    outline:2px solid var(--cyan);
+    outline-offset:2px;
+  }
+
+  #chart{
+    width:100%;
+    height:300px;
+    margin-top:4px;
+  }
+
+  .panel-foot{
+    display:flex;
+    flex-wrap:wrap;
+    gap:6px 18px;
+    justify-content:space-between;
+    border-top:1px solid var(--line);
+    margin-top:10px;
+    padding:12px 4px 12px;
+    font-size:11.5px;
+    color:var(--muted);
+  }
+
+  footer{
+    margin-top:34px;
+    padding-top:18px;
+    border-top:1px solid var(--line);
+    display:flex;
+    flex-wrap:wrap;
+    gap:8px 20px;
+    justify-content:space-between;
+    font-size:12px;
+    color:var(--muted);
+  }
+  footer code{
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    color:#bcd6d3;
+  }
+
+  /* ===== 宽屏 ===== */
+  @media (min-width:600px){
+    .facts{grid-template-columns:repeat(3,1fr);}
+    .fact{
+      display:block;
+      padding:18px 20px;
+    }
+    .fact dt{margin:0 0 6px;}
+  }
+
+  @media (min-width:768px){
+    :root{--pad:40px;}
+    .hero{padding:76px 0 52px;}
+    .fact{padding:20px 22px;}
+    .fact dd{font-size:24px;}
+    .panel{padding:26px 28px 10px;}
+    #chart{height:380px;}
+    .shell{padding-bottom:64px;}
+  }
+  @media (min-width:1024px){
+    .hero{padding:92px 0 56px;}
+    #chart{height:420px;}
+  }
+
+  @media (prefers-reduced-motion:reduce){
+    *{transition:none !important;}
+  }
+</style>
+</head>
+<body>
+
+<div class="scene" aria-hidden="true"></div>
+
+<main class="shell">
+
+  <div class="topline">
+    <span class="repo">zhq-pages<span class="slash">/</span>pages-demo</span>
+    <span class="status"><i class="dot" aria-hidden="true"></i>GitHub Pages 静态托管</span>
+  </div>
+
+  <section class="hero">
+    <p class="kicker">部署自检页</p>
+    <h1>底图是算出来的，<br>折线是<em>能交互的</em>。</h1>
+    <p class="lede">
+      这张背景图没有调用任何素材库：一片平滑噪声场，取等值线，逐像素渲染成 1920×1080。
+      图表由 ECharts 绘制，库文件随仓库一起托管，页面不向任何第三方发起请求。
+    </p>
+  </section>
+
+  <dl class="facts">
+    <div class="fact">
+      <dt>底图分辨率</dt>
+      <dd>1920<small>×1080</small></dd>
+    </div>
+    <div class="fact">
+      <dt>生成耗时</dt>
+      <dd>7.6<small>秒</small></dd>
+    </div>
+    <div class="fact">
+      <dt>外部请求</dt>
+      <dd>0<small>个</small></dd>
+    </div>
+  </dl>
+
+  <section class="panel" aria-labelledby="chart-title">
+    <div class="panel-head">
+      <div>
+        <h2 id="chart-title">近 <span id="range-num">30</span> 天访问量</h2>
+        <p>模拟数据，用来验证页面部署后图表的渲染与交互</p>
+      </div>
+      <div class="range" role="group" aria-label="时间范围">
+        <button type="button" data-days="7">近 7 天</button>
+        <button type="button" data-days="30" class="is-on" aria-pressed="true">近 30 天</button>
+      </div>
+    </div>
+    <div id="chart" role="img" aria-label="近 30 天访问量与独立访客的折线图"></div>
+    <div class="panel-foot">
+      <span>单位：次 / 人</span>
+      <span>数据为模拟值，统计口径仅用于演示</span>
+    </div>
+  </section>
+
+  <footer>
+    <span>静态站点，无服务端、无数据库</span>
+    <span>背景图脚本：<code>scripts/make_background.py</code></span>
+  </footer>
+
+</main>
+
+<script src="assets/echarts.min.js"></script>
+<script>
+(function () {
+  "use strict";
+
+  /* ===== 模拟数据：固定种子，刷新后数值不变 ===== */
+  function mulberry32(a) {
+    return function () {
+      a |= 0; a = a + 0x6D2B79F5 | 0;
+      var t = Math.imul(a ^ a >>> 15, 1 | a);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+
+  var DAYS = 30;
+  var rnd = mulberry32(20261204);
+  var dates = [];
+  var pv = [];
+  var uv = [];
+
+  // 以 2026-12-04 为最后一天，向前推 30 天
+  var end = new Date(2026, 11, 4);
+  for (var i = DAYS - 1; i >= 0; i--) {
+    var d = new Date(end.getTime() - i * 86400000);
+    dates.push((d.getMonth() + 1) + "-" + String(d.getDate()).padStart(2, "0"));
+  }
+
+  var base = 1180;
+  for (var j = 0; j < DAYS; j++) {
+    var dow = (j + 2) % 7;                        // 0 = 周日
+    var weekend = (dow === 0 || dow === 6) ? -0.22 : 0;
+    var trend = j * 9;                            // 缓慢上涨
+    var noise = (rnd() - 0.5) * 190;
+    var v = Math.max(320, Math.round(base + trend + noise + base * weekend));
+    pv.push(v);
+    uv.push(Math.round(v * (0.40 + rnd() * 0.09)));
+  }
+
+  var CYAN = "#6bebd6";
+  var SAND = "#e3b15f";
+  var GRID = "rgba(255,255,255,.07)";
+  var AXIS = "#8fb0b1";
+
+  var chartEl = document.getElementById("chart");
+  var chart = echarts.init(chartEl, null, { renderer: "canvas" });
+
+  function buildOption(n) {
+    var x = dates.slice(DAYS - n);
+    return {
+      animationDuration: 520,
+      animationEasing: "cubicOut",
+      textStyle: {
+        fontFamily: '-apple-system,BlinkMacSystemFont,"PingFang SC","Source Han Sans SC","Noto Sans CJK SC","Microsoft YaHei",sans-serif'
+      },
+      grid: { left: 4, right: 70, top: 34, bottom: 4, containLabel: true },
+      tooltip: {
+        trigger: "axis",
+        confine: true,
+        backgroundColor: "rgba(3,15,19,.94)",
+        borderColor: "rgba(107,235,214,.35)",
+        borderWidth: 1,
+        padding: [10, 12],
+        textStyle: { color: "#e9f4f1", fontSize: 12.5 },
+        axisPointer: {
+          type: "line",
+          lineStyle: { color: "rgba(107,235,214,.45)", width: 1, type: "dashed" }
+        },
+        valueFormatter: function (v) { return v.toLocaleString("zh-CN") + " 次"; }
+      },
+      xAxis: {
+        type: "category",
+        boundaryGap: false,
+        data: x,
+        axisLine: { lineStyle: { color: "rgba(255,255,255,.16)" } },
+        axisTick: { show: false },
+        axisLabel: {
+          color: AXIS,
+          fontSize: 11.5,
+          margin: 12,
+          interval: n <= 7 ? 0 : "auto"
+        }
+      },
+      yAxis: {
+        type: "value",
+        splitNumber: 4,
+        axisLine: { show: false },
+        axisTick: { show: false },
+        axisLabel: {
+          color: AXIS,
+          fontSize: 11.5,
+          formatter: function (v) { return v >= 1000 ? (v / 1000) + "k" : v; }
+        },
+        splitLine: { lineStyle: { color: GRID, type: "solid" } }
+      },
+      series: [
+        {
+          name: "访问量",
+          type: "line",
+          smooth: 0.28,
+          symbol: "circle",
+          symbolSize: 5,
+          showSymbol: false,
+          data: pv.slice(DAYS - n),
+          lineStyle: { width: 2, color: CYAN },
+          itemStyle: { color: CYAN, borderColor: "#04120f", borderWidth: 1 },
+          areaStyle: {
+            color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+              { offset: 0, color: "rgba(107,235,214,.22)" },
+              { offset: 1, color: "rgba(107,235,214,0)" }
+            ])
+          },
+          emphasis: { focus: "series" },
+          endLabel: {
+            show: true,
+            color: CYAN,
+            fontSize: 11.5,
+            distance: 8,
+            formatter: "访问量"
+          }
+        },
+        {
+          name: "独立访客",
+          type: "line",
+          smooth: 0.28,
+          symbol: "circle",
+          symbolSize: 5,
+          showSymbol: false,
+          data: uv.slice(DAYS - n),
+          lineStyle: { width: 1.5, color: SAND },
+          itemStyle: { color: SAND, borderColor: "#04120f", borderWidth: 1 },
+          emphasis: { focus: "series" },
+          endLabel: {
+            show: true,
+            color: SAND,
+            fontSize: 11.5,
+            distance: 8,
+            formatter: "独立访客"
+          }
+        }
+      ]
+    };
+  }
+
+  var current = DAYS;
+  var numEl = document.getElementById("range-num");
+  chart.setOption(buildOption(current));
+
+  /* ===== 时间范围切换：真实生效，不是占位按钮 ===== */
+  var buttons = Array.prototype.slice.call(document.querySelectorAll(".range button"));
+  buttons.forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var n = Number(btn.getAttribute("data-days"));
+      if (n === current) return;
+      current = n;
+      buttons.forEach(function (b) {
+        var on = b === btn;
+        b.classList.toggle("is-on", on);
+        b.setAttribute("aria-pressed", on ? "true" : "false");
+      });
+      chart.setOption(buildOption(current), { notMerge: true });
+      numEl.textContent = String(current);
+      document.getElementById("chart").setAttribute(
+        "aria-label", "近 " + current + " 天访问量与独立访客的折线图"
+      );
+    });
+  });
+
+  /* ===== 尺寸自适配 ===== */
+  if (window.ResizeObserver) {
+    new ResizeObserver(function () { chart.resize(); }).observe(chartEl);
+  } else {
+    window.addEventListener("resize", function () { chart.resize(); });
+  }
+})();
+</script>
+
+</body>
+</html>
